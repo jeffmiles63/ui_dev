@@ -4,7 +4,7 @@ Instructions for coding agents working in `jeffmiles63/ui_dev`.
 
 ## Project overview
 
-`ui_dev` is a small UI development sandbox for frontend layouts, components, and browser authentication flows. The current tree is static files plus a zero-dependency WebAuthn/passkey helper. There is no `package.json`, bundler, or test runner yet.
+`ui_dev` is a small UI development sandbox for frontend application prototypes, components, and browser authentication flows. The current tree is static files plus a zero-dependency WebAuthn/passkey helper. There is no `package.json`, bundler, or test runner yet.
 
 This repository is the **browser client**. Passkey registration and sign-in still need a backend **Relying Party (RP)** that issues challenges, verifies authenticator responses, and stores public keys. `README.md` documents the ceremony flow, local env setup, and helper API.
 
@@ -22,7 +22,7 @@ ui_dev/
         └── passkey.js    # Browser WebAuthn/passkey helper
 ```
 
-### Adding UI experiments
+### Adding UI prototypes
 
 - Put shared browser code under `src/`. Keep WebAuthn ceremony helpers in `src/auth/`.
 - Add new pages and components under `src/` as the sandbox grows, for example `src/pages/` and `src/components/`.
