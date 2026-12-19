@@ -1,8 +1,8 @@
 # ui_dev
 
-`ui_dev` is a UI development sandbox for experimenting with frontend layouts, components, and browser authentication flows. It is intentionally small: static assets, environment placeholders, and a zero-dependency WebAuthn/passkey helper that any UI framework or vanilla JavaScript page can import.
+`ui_dev` is a UI development sandbox for experimenting with frontend layouts, components, and browser authentication flows. It includes static assets, environment placeholders, a zero-dependency WebAuthn/passkey helper, and a local mock API with SQLite so comprehensive web application prototypes can run against a real HTTP backend.
 
-This repository holds the **browser client**. Passkey registration and sign-in still require a backend **Relying Party (RP)** that issues challenges, verifies authenticator responses, and stores public keys.
+This repository holds the **browser client** in `src/` and a **mock backend Relying Party (RP)** in `api/`. Passkey registration and sign-in still require that RP to issue challenges, verify authenticator responses, and store public keys.
 
 ## Project layout
 
@@ -13,12 +13,18 @@ ui_dev/
 ├── .gitignore
 ├── LICENSE
 ├── README.md
+├── api/                  # Mock backend, local SQLite database, and API agent instructions
+│   ├── AGENTS.md
+│   ├── .env.example
+│   ├── data/
+│   ├── src/
+│   └── test/
 └── src/
     └── auth/
         └── passkey.js    # Browser WebAuthn/passkey helper
 ```
 
-Add UI pages, components, and a bundler (Vite, Next.js, or similar) as the sandbox grows. Keep authentication ceremony logic in `src/auth/` and keep RP verification on the server. Coding agents should follow [AGENTS.md](AGENTS.md).
+Add UI pages, components, and a bundler (Vite, Next.js, or similar) as the sandbox grows. Keep authentication ceremony logic in `src/auth/` and keep RP verification, persistence, and session minting in `api/`. Coding agents should follow [AGENTS.md](AGENTS.md). API work should also follow [api/AGENTS.md](api/AGENTS.md).
 
 ## Local environment setup
 
@@ -27,6 +33,7 @@ Add UI pages, components, and a bundler (Vite, Next.js, or similar) as the sandb
 
    ```bash
    cp .env.example .env.local
+   cp api/.env.example api/.env
    ```
 
 3. Fill in the WebAuthn placeholders so they match the backend RP you are developing against:
@@ -39,9 +46,29 @@ Add UI pages, components, and a bundler (Vite, Next.js, or similar) as the sandb
    | `VITE_RP_ORIGIN` | Exact origin of this UI, including scheme and port |
 
 4. Serve the UI over **HTTPS**, or over `http://localhost` during local development. Browsers expose `navigator.credentials` only in a secure context.
-5. Point `VITE_API_BASE_URL` at a running RP. The helper never talks to the network itself; your UI code fetches options from the RP, calls the helper, then posts the result back.
+5. Start the mock API, then point `VITE_API_BASE_URL` at it. The helper never talks to the network itself; your UI code fetches options from the RP, calls the helper, then posts the result back.
 
-`.env` and `.env.local` stay untracked. Commit only `.env.example`, and never put real secrets, private keys, or session tokens in frontend environment files. Vite and similar tools inline `VITE_*` values into the client bundle.
+`.env`, `.env.local`, and `api/.env` stay untracked. Commit only `.env.example` and `api/.env.example`, and never put real secrets, private keys, or session tokens in frontend environment files. Vite and similar tools inline `VITE_*` values into the client bundle.
+
+### Mock API
+
+The mock backend is Node.js because this sandbox is already JavaScript, `src/auth/passkey.js` is verified with Node, and Node 22 in the development environment provides built-in `node:http` and `node:sqlite` so the API can run without extra packages. From the repository root:
+
+```bash
+node api/src/server.js
+```
+
+It listens on `http://localhost:3000` by default, allows CORS from `http://localhost:5173`, seeds SQLite with starter users, and exposes:
+
+- `GET /health`
+- CRUD routes for `/users`
+- WebAuthn RP routes at `/webauthn/register/options`, `/webauthn/register/verify`, `/webauthn/login/options`, and `/webauthn/login/verify`
+
+The starter schema is limited to users and auth tables so the application database can be designed next.
+
+Reset the local database with `node api/src/reset.js`. Runtime files under `api/data/*.sqlite*` stay untracked.
+
+`MOCK_WEBAUTHN=true` is a local development shortcut: the RP issues CSPRNG challenges, checks origin and single-use expiry, and stores mock credentials, but it skips authenticator signature verification. Production Relying Parties must perform full WebAuthn verification.
 
 ### Syntax and helper checks
 
@@ -49,6 +76,7 @@ The passkey helper is plain JavaScript with no package install required:
 
 ```bash
 node --check src/auth/passkey.js
+node --test api/test/*.test.js
 ```
 
 ## How the passkey helper fits with a backend Relying Party
@@ -75,6 +103,8 @@ if (!isPasskeySupported()) {
 const options = await fetch(`${apiBaseUrl}/webauthn/register/options`, {
   method: 'POST',
   credentials: 'include',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ userId: 'usr_ada' }),
 }).then((res) => res.json());
 
 const credential = await registerPasskey(options);
@@ -87,7 +117,7 @@ await fetch(`${apiBaseUrl}/webauthn/register/verify`, {
 });
 ```
 
-Authentication follows the same pattern with `authenticateWithPasskey()` and the RP's login endpoints.
+Authentication follows the same pattern with `authenticateWithPasskey()` and the RP's login endpoints (`/webauthn/login/options` and `/webauthn/login/verify`).
 
 ### Helper API
 

@@ -4,9 +4,9 @@ Instructions for coding agents working in `jeffmiles63/ui_dev`.
 
 ## Project overview
 
-`ui_dev` is a small UI development sandbox for frontend application prototypes, components, and browser authentication flows. The current tree is static files plus a zero-dependency WebAuthn/passkey helper. There is no `package.json`, bundler, or test runner yet.
+`ui_dev` is a small UI development sandbox for frontend application prototypes, components, and browser authentication flows. The tree includes static files, a zero-dependency WebAuthn/passkey helper, and a local mock API in `api/` with SQLite for end-to-end prototypes. There is no frontend `package.json`, bundler, or UI test runner yet. The mock API uses Node.js built-ins and `node:test`, matching the existing JavaScript helper and the Node 22 runtime.
 
-This repository is the **browser client**. Passkey registration and sign-in still need a backend **Relying Party (RP)** that issues challenges, verifies authenticator responses, and stores public keys. `README.md` documents the ceremony flow, local env setup, and helper API.
+This repository splits work between the **browser client** in `src/` and the **backend Relying Party (RP)** in `api/`. Passkey registration and sign-in still need that RP to issue challenges, verify authenticator responses, and store public keys. `README.md` documents the ceremony flow, local env setup, and helper API. API agents should follow [api/AGENTS.md](api/AGENTS.md).
 
 ## Layout
 
@@ -17,10 +17,22 @@ ui_dev/
 ├── .gitignore
 ├── LICENSE               # MIT
 ├── README.md
+├── api/                  # Mock backend and local database
+│   ├── AGENTS.md         # Instructions for API developer agents
+│   ├── .env.example      # Server-side config placeholders
+│   ├── data/             # Runtime SQLite files (untracked)
+│   ├── src/              # HTTP server, routes, database, WebAuthn RP
+│   └── test/             # API and database tests
 └── src/
     └── auth/
         └── passkey.js    # Browser WebAuthn/passkey helper
 ```
+
+### Responsibility split
+
+- **Frontend / UI agents** work in `src/`, root `.env.example`, and UI docs. They fetch from `VITE_API_BASE_URL`, call `src/auth/passkey.js`, and keep ceremony helpers in `src/auth/`. They do not generate WebAuthn challenges, store credentials, or mint sessions.
+- **API developer agents** work in `api/` and follow `api/AGENTS.md`. They own HTTP routes, SQLite schema/seed/repositories, CORS, server-side env, challenge issuance, mock credential storage, and session cookies.
+- Shared contract: UI origin `http://localhost:5173`, API `http://localhost:3000`, RP ID `localhost`, and the `/webauthn/register/*` plus `/webauthn/login/*` routes documented in `README.md`.
 
 ### Adding UI prototypes
 
@@ -28,35 +40,39 @@ ui_dev/
 - Add new pages and components under `src/` as the sandbox grows, for example `src/pages/` and `src/components/`.
 - Keep static assets next to the pages that use them, or under `public/` or `src/assets/` after a bundler is introduced.
 - Add Vite, Next.js, or another bundler only when a task needs it. When you do, add the usual project files (`package.json`, lockfile, config) and update this file, `README.md`, and `.gitignore` as needed.
-- Keep RP verification, challenge generation, session minting, and credential storage on the backend.
+- Keep RP verification, challenge generation, session minting, and credential storage on the backend in `api/`.
 
 ## Coding and architecture
 
-- Keep code readable and small. Prefer vanilla JavaScript and browser APIs.
+- Keep code readable and small. Prefer vanilla JavaScript and browser APIs on the client, and Node built-ins on the server.
 - Stay zero-dependency where practical. Add a framework, bundler, or library only when the task intentionally needs it.
 - Match `src/auth/passkey.js`: ES modules, named exports, and JSDoc on public functions and non-obvious helpers.
 - Document parameters, return values, and thrown errors for exported APIs.
-- Treat `src/auth/passkey.js` as a transport adapter around `navigator.credentials.create()` and `navigator.credentials.get()`. The helper may decode RP JSON, run the browser ceremony, and serialize the credential. Challenge generation, attestation/assertion verification, session minting, and credential storage belong on the RP.
+- Treat `src/auth/passkey.js` as a transport adapter around `navigator.credentials.create()` and `navigator.credentials.get()`. The helper may decode RP JSON, run the browser ceremony, and serialize the credential. Challenge generation, attestation/assertion verification, session minting, and credential storage belong on the RP in `api/`.
 - UI code should fetch WebAuthn options from the RP (`VITE_API_BASE_URL`), call `registerPasskey()` or `authenticateWithPasskey()`, then `POST` the result back to the RP. The helper does not talk to the network.
 - Serve passkey flows in a secure context: HTTPS in deployed environments, or `http://localhost` during local development.
+- Start the mock API with `node api/src/server.js`. Reset local SQLite data with `node api/src/reset.js`.
 
 ## Security and environment
 
-- Never commit `.env`, `.env.local`, `.env.*.local`, or real secrets. `.gitignore` already excludes those files. Track `.env.example` only.
-- Copy placeholders locally with `cp .env.example .env.local`.
+- Never commit `.env`, `.env.local`, `.env.*.local`, `api/.env`, or real secrets. `.gitignore` already excludes those files. Track `.env.example` and `api/.env.example` only.
+- Copy placeholders locally with `cp .env.example .env.local` and `cp api/.env.example api/.env`.
 - When you add a frontend environment variable, use the `VITE_` prefix and add a placeholder plus a short comment to `.env.example`. Current variables:
   - `VITE_API_BASE_URL` — backend RP / API base URL
   - `VITE_RP_ID` — Relying Party ID (registrable domain, no scheme or port)
   - `VITE_RP_NAME` — human-readable RP name
   - `VITE_RP_ORIGIN` — exact UI origin, including scheme and port
+- Server-side variables live in `api/.env.example` (`PORT`, `ALLOWED_ORIGIN`, `DB_PATH`, `RP_ID`, `RP_NAME`, `RP_ORIGIN`, `SESSION_SECRET`, `MOCK_WEBAUTHN`). Keep them aligned with the `VITE_*` placeholders.
 - Treat every `VITE_*` value as public. Bundlers inline these into the client bundle. Keep API keys, session secrets, RP private material, and signing keys on the server.
 - Generate WebAuthn challenges on the backend RP with a CSPRNG, bind them to the session, expire them quickly, and consume them once. The UI and `src/auth/passkey.js` must use the challenge the RP issued.
 - Verify origin, RP ID, challenge, signature, and credential ownership on the RP. A successful browser ceremony is not authentication.
+- The mock API's `MOCK_WEBAUTHN=true` mode skips authenticator signature cryptography for local prototypes. Production RPs must perform full WebAuthn verification.
 - Do not log raw authenticator data, credential private material, or session tokens.
+- Keep runtime SQLite files (`api/data/*.db`, `api/data/*.sqlite*`) out of git.
 
 ## Verification
 
-There is no package install, bundler, or test runner in the current tree. Before committing:
+Before committing:
 
 1. Syntax-check every changed JavaScript file. For the passkey helper:
 
@@ -65,8 +81,14 @@ There is no package install, bundler, or test runner in the current tree. Before
    ```
 
 2. If you change `src/auth/passkey.js`, also run a lightweight Node check of the pure helpers that do not need a browser, especially `base64urlEncode()` / `base64urlDecode()` round-trips (empty input, `ArrayBuffer`, typed-array views, and standard base64 decode).
-3. Confirm `git status` excludes `.env`, `.env.local`, `node_modules/`, and build output.
-4. If you add a bundler or test runner, run that project's documented checks and update this section with the new commands.
+3. If you change `api/`, follow the verification commands in `api/AGENTS.md`, including:
+
+   ```bash
+   node --test api/test/*.test.js
+   ```
+
+4. Confirm `git status` excludes `.env`, `.env.local`, `api/.env`, `api/data/*.sqlite*`, `node_modules/`, and build output.
+5. If you add a bundler or test runner, run that project's documented checks and update this section with the new commands.
 
 Browser WebAuthn ceremonies need a secure context and a running RP. Syntax checks and pure-function tests cover the helper's local behavior; they do not replace an end-to-end passkey test against that RP.
 
@@ -74,6 +96,6 @@ Browser WebAuthn ceremonies need a secure context and a running RP. Syntax check
 
 - Work on a focused branch. Keep commits small and describe why the change exists.
 - Open pull requests against `main` with a clear summary, the files or behavior that changed, and the verification you ran.
-- Update `README.md` and this file whenever layout, commands, environment variables, or tooling change.
-- Keep `.env.example` in sync with documented `VITE_*` variables.
-- Commit source and docs only. Leave secrets, generated local env files, and unrelated formatting churn out of the diff.
+- Update `README.md` and this file whenever layout, commands, environment variables, or tooling change. Update `api/AGENTS.md` when API layout, routes, schema, or verification commands change.
+- Keep `.env.example` in sync with documented `VITE_*` variables, and keep `api/.env.example` in sync with server-side variables.
+- Commit source and docs only. Leave secrets, generated local env files, runtime database files, and unrelated formatting churn out of the diff.
