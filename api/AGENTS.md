@@ -114,7 +114,7 @@ Keep these aligned with the root `.env.example`:
 
 ## Verification
 
-Before committing API changes:
+GitHub Actions runs these API checks on every pull request targeting `main` and on every push to `main`. Before committing API changes:
 
 1. Syntax-check changed JavaScript files, for example:
 

@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: Syntax, helper, and API checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Confirm Node.js 22
+        run: |
+          node --version
+          node -e 'const major = Number(process.versions.node.split(".")[0]); if (major < 22) { console.error("Node 22+ is required"); process.exit(1); }'
+
+      - name: Syntax-check JavaScript
+        run: |
+          set -euo pipefail
+          git ls-files '*.js' | while IFS= read -r file; do
+            echo "node --check ${file}"
+            node --check "${file}"
+          done
+
+      - name: Passkey helper checks
+        run: node --test src/auth/passkey.test.js
+
+      - name: Mock API tests
+        run: node --test api/test/*.test.js
+
+      - name: Mock API health smoke
+        run: |
+          set -euo pipefail
+          smoke_dir="$(mktemp -d)"
+          PORT=3000 HOST=127.0.0.1 DB_PATH="${smoke_dir}/ci.sqlite" \
+            node api/src/server.js >"${smoke_dir}/server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "${server_pid}" 2>/dev/null || true; wait "${server_pid}" 2>/dev/null || true' EXIT
+
+          node --input-type=module <<'EOF'
+          const deadline = Date.now() + 5000;
+          let lastError;
+          while (Date.now() < deadline) {
+            try {
+              const response = await fetch('http://127.0.0.1:3000/health');
+              const body = await response.json();
+              if (
+                response.status !== 200 ||
+                body?.data?.status !== 'ok' ||
+                body?.data?.database !== 'ok'
+              ) {
+                throw new Error(
+                  `Unexpected health response: ${response.status} ${JSON.stringify(body)}`,
+                );
+              }
+              console.log(JSON.stringify(body));
+              process.exit(0);
+            } catch (error) {
+              lastError = error;
+              await new Promise((resolve) => setTimeout(resolve, 100));
+            }
+          }
+          console.error(lastError);
+          process.exit(1);
+          EOF
+
+      # Add jobs or steps here when frontend application prototypes or extra
+      # packages land, and document their install, lint, test, and build commands.

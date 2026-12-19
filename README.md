@@ -8,6 +8,9 @@ This repository holds the **browser client** in `src/` and a **mock backend Rely
 
 ```text
 ui_dev/
+├── .github/
+│   └── workflows/
+│       └── ci.yml        # Automated checks on pull requests and pushes to main
 ├── AGENTS.md             # Instructions for coding agents
 ├── .env.example          # Frontend/UI environment placeholders (copy locally; do not commit secrets)
 ├── .gitignore
@@ -21,7 +24,8 @@ ui_dev/
 │   └── test/
 └── src/
     └── auth/
-        └── passkey.js    # Browser WebAuthn/passkey helper
+        ├── passkey.js    # Browser WebAuthn/passkey helper
+        └── passkey.test.js
 ```
 
 Add UI pages, components, and a bundler (Vite, Next.js, or similar) as the sandbox grows. Keep authentication ceremony logic in `src/auth/` and keep RP verification, persistence, and session minting in `api/`. Coding agents should follow [AGENTS.md](AGENTS.md). API work should also follow [api/AGENTS.md](api/AGENTS.md).
@@ -72,12 +76,17 @@ Reset the local database with `node api/src/reset.js`. Runtime files under `api/
 
 ### Syntax and helper checks
 
-The passkey helper is plain JavaScript with no package install required:
+The passkey helper and mock API are plain JavaScript with no package install required. Node 22 is the runtime used by this sandbox:
 
 ```bash
 node --check src/auth/passkey.js
+node --test src/auth/passkey.test.js
 node --test api/test/*.test.js
 ```
+
+### Automated pull request checks
+
+GitHub Actions runs the same checks on every pull request targeting `main` and on every push to `main`. The workflow in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) uses Node 22, syntax-checks tracked JavaScript files, runs the passkey helper tests and the `api/` test suite, then starts the mock API and confirms `GET /health`. Outdated pull request runs are cancelled when a newer commit is pushed. Add jobs or steps to that workflow when frontend application prototypes or extra packages introduce their own install, lint, test, or build commands.
 
 ## How the passkey helper fits with a backend Relying Party
 
