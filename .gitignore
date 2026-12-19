@@ -68,3 +68,13 @@ Desktop.ini
 *.local
 .eslintcache
 .stylelintcache
+
+# Local API runtime databases and server env files
+api/data/*.db
+api/data/*.sqlite
+api/data/*.sqlite-*
+api/data/*.sqlite3
+api/*.local.*
+api/.env
+api/.env.*
+!api/.env.example
