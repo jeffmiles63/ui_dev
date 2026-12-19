@@ -40,15 +40,11 @@ describe('mock API', () => {
     assert.equal(response.headers.get('access-control-allow-origin'), 'http://localhost:5173');
   });
 
-  it('lists seeded users, projects, and tasks', async () => {
+  it('lists seeded users', async () => {
     const users = await apiFetch(harness.baseUrl, '/users');
-    const projects = await apiFetch(harness.baseUrl, '/projects');
-    const tasks = await apiFetch(harness.baseUrl, '/tasks?projectId=prj_sandbox');
 
     assert.equal(users.response.status, 200);
     assert.equal(users.body.data.length, 3);
-    assert.equal(projects.body.data.length, 2);
-    assert.equal(tasks.body.data.length, 2);
     assert.equal(users.body.data[0].displayName !== undefined, true);
   });
 
@@ -78,45 +74,6 @@ describe('mock API', () => {
     const missing = await apiFetch(harness.baseUrl, `/users/${userId}`);
     assert.equal(missing.response.status, 404);
     assert.equal(missing.body.error.code, 'NOT_FOUND');
-  });
-
-  it('creates, updates, and deletes projects and tasks', async () => {
-    const project = await apiFetch(harness.baseUrl, '/projects', {
-      method: 'POST',
-      body: JSON.stringify({
-        name: 'Prototype board',
-        description: 'Temporary project',
-        ownerId: 'usr_ada',
-      }),
-    });
-    assert.equal(project.response.status, 201);
-
-    const task = await apiFetch(harness.baseUrl, '/tasks', {
-      method: 'POST',
-      body: JSON.stringify({
-        projectId: project.body.data.id,
-        title: 'Add empty state',
-        assigneeId: 'usr_alan',
-      }),
-    });
-    assert.equal(task.response.status, 201);
-    assert.equal(task.body.data.status, 'todo');
-
-    const updated = await apiFetch(harness.baseUrl, `/tasks/${task.body.data.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status: 'done' }),
-    });
-    assert.equal(updated.body.data.status, 'done');
-
-    const deletedTask = await apiFetch(harness.baseUrl, `/tasks/${task.body.data.id}`, {
-      method: 'DELETE',
-    });
-    assert.equal(deletedTask.response.status, 204);
-
-    const deletedProject = await apiFetch(harness.baseUrl, `/projects/${project.body.data.id}`, {
-      method: 'DELETE',
-    });
-    assert.equal(deletedProject.response.status, 204);
   });
 
   it('returns JSON validation errors', async () => {

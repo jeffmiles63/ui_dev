@@ -4,7 +4,7 @@ Instructions for coding agents working in `jeffmiles63/ui_dev`.
 
 ## Project overview
 
-`ui_dev` is a small UI development sandbox for frontend application prototypes, components, and browser authentication flows. The tree includes static files, a zero-dependency WebAuthn/passkey helper, and a local mock API in `api/` with SQLite for end-to-end prototypes. There is no frontend `package.json`, bundler, or UI test runner yet. The mock API uses Node built-ins and `node:test`.
+`ui_dev` is a small UI development sandbox for frontend application prototypes, components, and browser authentication flows. The tree includes static files, a zero-dependency WebAuthn/passkey helper, and a local mock API in `api/` with SQLite for end-to-end prototypes. There is no frontend `package.json`, bundler, or UI test runner yet. The mock API uses Node.js built-ins and `node:test`, matching the existing JavaScript helper and the Node 22 runtime.
 
 This repository splits work between the **browser client** in `src/` and the **backend Relying Party (RP)** in `api/`. Passkey registration and sign-in still need that RP to issue challenges, verify authenticator responses, and store public keys. `README.md` documents the ceremony flow, local env setup, and helper API. API agents should follow [api/AGENTS.md](api/AGENTS.md).
 

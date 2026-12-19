@@ -1,7 +1,8 @@
 /**
- * Data-access helpers for users, projects, tasks, WebAuthn, and sessions.
+ * Data-access helpers for users, WebAuthn, and sessions.
  *
  * Handlers should go through this module instead of issuing SQL directly.
+ * Add repositories here when new application tables are designed.
  *
  * @module api/src/db/repositories
  */
@@ -15,8 +16,6 @@ import { toPlain } from './index.js';
 export function createRepositories(db) {
   return {
     users: createUserRepository(db),
-    projects: createProjectRepository(db),
-    tasks: createTaskRepository(db),
     credentials: createCredentialRepository(db),
     challenges: createChallengeRepository(db),
     sessions: createSessionRepository(db),
@@ -31,35 +30,6 @@ function mapUser(row) {
     id: row.id,
     email: row.email,
     displayName: row.display_name,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
-}
-
-/**
- * @param {Record<string, unknown>} row
- */
-function mapProject(row) {
-  return {
-    id: row.id,
-    name: row.name,
-    description: row.description,
-    ownerId: row.owner_id,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
-}
-
-/**
- * @param {Record<string, unknown>} row
- */
-function mapTask(row) {
-  return {
-    id: row.id,
-    projectId: row.project_id,
-    title: row.title,
-    status: row.status,
-    assigneeId: row.assignee_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -130,137 +100,6 @@ function createUserRepository(db) {
     },
     delete(id) {
       const result = db.prepare('DELETE FROM users WHERE id = ?').run(id);
-      return result.changes > 0;
-    },
-  };
-}
-
-/**
- * @param {import('node:sqlite').DatabaseSync} db
- */
-function createProjectRepository(db) {
-  return {
-    list() {
-      return db.prepare('SELECT * FROM projects ORDER BY name ASC').all().map(mapProject);
-    },
-    getById(id) {
-      const row = toPlain(db.prepare('SELECT * FROM projects WHERE id = ?').get(id));
-      return row ? mapProject(row) : undefined;
-    },
-    create({ name, description, ownerId }) {
-      const now = new Date().toISOString();
-      const project = {
-        id: `prj_${randomUUID()}`,
-        name,
-        description: description ?? '',
-        ownerId,
-        createdAt: now,
-        updatedAt: now,
-      };
-      db.prepare(`
-        INSERT INTO projects (id, name, description, owner_id, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?)
-      `).run(
-        project.id,
-        project.name,
-        project.description,
-        project.ownerId,
-        project.createdAt,
-        project.updatedAt,
-      );
-      return project;
-    },
-    update(id, { name, description, ownerId }) {
-      const current = this.getById(id);
-      if (!current) {
-        return undefined;
-      }
-      const next = {
-        ...current,
-        name: name ?? current.name,
-        description: description ?? current.description,
-        ownerId: ownerId ?? current.ownerId,
-        updatedAt: new Date().toISOString(),
-      };
-      db.prepare(`
-        UPDATE projects
-        SET name = ?, description = ?, owner_id = ?, updated_at = ?
-        WHERE id = ?
-      `).run(next.name, next.description, next.ownerId, next.updatedAt, id);
-      return next;
-    },
-    delete(id) {
-      const result = db.prepare('DELETE FROM projects WHERE id = ?').run(id);
-      return result.changes > 0;
-    },
-  };
-}
-
-/**
- * @param {import('node:sqlite').DatabaseSync} db
- */
-function createTaskRepository(db) {
-  return {
-    list({ projectId } = {}) {
-      if (projectId) {
-        return db
-          .prepare('SELECT * FROM tasks WHERE project_id = ? ORDER BY created_at ASC')
-          .all(projectId)
-          .map(mapTask);
-      }
-      return db.prepare('SELECT * FROM tasks ORDER BY created_at ASC').all().map(mapTask);
-    },
-    getById(id) {
-      const row = toPlain(db.prepare('SELECT * FROM tasks WHERE id = ?').get(id));
-      return row ? mapTask(row) : undefined;
-    },
-    create({ projectId, title, status, assigneeId }) {
-      const now = new Date().toISOString();
-      const task = {
-        id: `tsk_${randomUUID()}`,
-        projectId,
-        title,
-        status: status ?? 'todo',
-        assigneeId: assigneeId ?? null,
-        createdAt: now,
-        updatedAt: now,
-      };
-      db.prepare(`
-        INSERT INTO tasks (id, project_id, title, status, assignee_id, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        task.id,
-        task.projectId,
-        task.title,
-        task.status,
-        task.assigneeId,
-        task.createdAt,
-        task.updatedAt,
-      );
-      return task;
-    },
-    update(id, { title, status, assigneeId, projectId }) {
-      const current = this.getById(id);
-      if (!current) {
-        return undefined;
-      }
-      const next = {
-        ...current,
-        title: title ?? current.title,
-        status: status ?? current.status,
-        assigneeId: assigneeId === undefined ? current.assigneeId : assigneeId,
-        projectId: projectId ?? current.projectId,
-        updatedAt: new Date().toISOString(),
-      };
-      db.prepare(`
-        UPDATE tasks
-        SET project_id = ?, title = ?, status = ?, assignee_id = ?, updated_at = ?
-        WHERE id = ?
-      `).run(next.projectId, next.title, next.status, next.assigneeId, next.updatedAt, id);
-      return next;
-    },
-    delete(id) {
-      const result = db.prepare('DELETE FROM tasks WHERE id = ?').run(id);
       return result.changes > 0;
     },
   };

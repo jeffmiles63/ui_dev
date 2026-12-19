@@ -18,8 +18,7 @@ describe('sqlite database', () => {
     const repos = createRepositories(db);
 
     assert.equal(repos.users.list().length, 3);
-    assert.equal(repos.projects.getById('prj_sandbox').ownerId, 'usr_ada');
-    assert.equal(repos.tasks.list({ projectId: 'prj_docs' }).length, 1);
+    assert.equal(repos.users.getById('usr_ada').email, 'ada@example.com');
 
     const created = repos.users.create({
       email: 'margaret@example.com',

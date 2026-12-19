@@ -4,7 +4,7 @@ Instructions for an API developer agent working inside `api/`.
 
 ## Scope and architecture
 
-`api/` is a local mock backend for UI prototypes in this repository. It serves JSON over HTTP, persists data in SQLite, and acts as a development WebAuthn Relying Party for `src/auth/passkey.js`.
+`api/` is the local backend development structure for UI prototypes in this repository. It serves JSON over HTTP, opens a SQLite database, and acts as a development WebAuthn Relying Party for `src/auth/passkey.js`. The starter schema covers users and auth only; add application tables and routes as the product schema is designed.
 
 The UI sandbox expects this process at `VITE_API_BASE_URL=http://localhost:3000` and origin `http://localhost:5173`.
 
@@ -23,14 +23,15 @@ api/
 │   ├── db/
 │   │   ├── index.js       # Open SQLite, migrate, seed
 │   │   ├── schema.sql     # Tables and indexes
-│   │   ├── seed.js        # Starter users, projects, and tasks
+│   │   ├── seed.js        # Starter users
 │   │   └── repositories.js
-│   └── handlers/          # Health, CRUD, and WebAuthn routes
+│   └── handlers/          # Health, user CRUD, and WebAuthn routes
 └── test/                  # node:test coverage for DB and HTTP
 ```
 
 - Keep browser ceremony helpers in `src/auth/`. This directory owns challenge generation, credential storage, mock verification, and sessions.
-- Prefer Node built-ins (`node:http`, `node:sqlite`, `node:crypto`, `node:test`). Add a dependency only when a task explicitly needs one.
+- Use Node.js because this repository is already JavaScript, the passkey helper is checked with `node --check`, and Node 22 provides built-in `node:http`, `node:sqlite`, `node:crypto`, and `node:test` with no package install.
+- Prefer those Node built-ins. Add a dependency only when a task explicitly needs one.
 - Handlers call repositories. Repositories own SQL. Do not scatter queries through route matching.
 
 Start the server from the repository root:
@@ -50,7 +51,8 @@ node api/src/reset.js
 - Engine: SQLite via `node:sqlite` (`DatabaseSync`). Node 22+ is required.
 - Schema lives in `api/src/db/schema.sql`. Apply it through `migrate()` in `api/src/db/index.js`. When the schema changes, add a new migration id and keep existing local files upgradeable.
 - Seed data lives in `api/src/db/seed.js`. Empty databases are seeded on startup. Use `node api/src/reset.js` to wipe and restore the starter rows.
-- Domain tables: `users`, `projects`, `tasks`. Auth tables: `webauthn_credentials`, `webauthn_challenges`, `sessions`.
+- Starter tables: `users` plus auth tables `webauthn_credentials`, `webauthn_challenges`, and `sessions`. Do not invent a full application schema in this starter. Add domain tables when the product model is designed.
+- If a local SQLite file was created from an earlier schema, run `node api/src/reset.js` so the runtime database matches `schema.sql`.
 - Runtime files such as `api/data/*.sqlite`, `api/data/*.db`, and WAL/SHM companions stay untracked. Commit schema, seed, and repositories only.
 - Map rows to camelCase JSON in repositories (`displayName`, `ownerId`, `createdAt`). Keep SQL column names snake_case.
 - Enable `PRAGMA foreign_keys = ON` on every connection.
@@ -64,10 +66,6 @@ Use RESTful routes and JSON bodies.
 | `GET` | `/health` | Liveness plus database check |
 | `GET/POST` | `/users` | List or create users |
 | `GET/PATCH/DELETE` | `/users/:id` | Read, update, or delete a user |
-| `GET/POST` | `/projects` | List or create projects |
-| `GET/PATCH/DELETE` | `/projects/:id` | Read, update, or delete a project |
-| `GET/POST` | `/tasks` | List tasks (`?projectId=`) or create a task |
-| `GET/PATCH/DELETE` | `/tasks/:id` | Read, update, or delete a task |
 | `POST` | `/webauthn/register/options` | Issue registration options and a challenge |
 | `POST` | `/webauthn/register/verify` | Verify a registration response and store the credential |
 | `POST` | `/webauthn/login/options` | Issue authentication options and a challenge |
@@ -82,7 +80,7 @@ Response shapes:
 
 Status codes: `200` read/update, `201` create, `204` delete, `400` validation or WebAuthn client errors, `401` unauthenticated, `404` missing route or record, `409` conflict, `413` oversized body, `500` unexpected failure, `501` production WebAuthn verification requested but not implemented.
 
-Validate input in handlers before writing. Reject unknown task statuses, invalid emails, and foreign keys that do not exist.
+Validate input in handlers before writing. Reject invalid emails and missing records. Add the same pattern when new resources are introduced.
 
 CORS: allow `ALLOWED_ORIGIN` (default `http://localhost:5173`), allow credentials, and answer `OPTIONS` preflight. Keep `Access-Control-Allow-Origin` aligned with `RP_ORIGIN` and the UI `VITE_RP_ORIGIN`.
 

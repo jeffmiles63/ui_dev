@@ -52,17 +52,19 @@ Add UI pages, components, and a bundler (Vite, Next.js, or similar) as the sandb
 
 ### Mock API
 
-The mock backend uses Node built-ins only (`node:http` and `node:sqlite`). From the repository root:
+The mock backend is Node.js because this sandbox is already JavaScript, `src/auth/passkey.js` is verified with Node, and Node 22 in the development environment provides built-in `node:http` and `node:sqlite` so the API can run without extra packages. From the repository root:
 
 ```bash
 node api/src/server.js
 ```
 
-It listens on `http://localhost:3000` by default, allows CORS from `http://localhost:5173`, seeds SQLite with starter users, projects, and tasks, and exposes:
+It listens on `http://localhost:3000` by default, allows CORS from `http://localhost:5173`, seeds SQLite with starter users, and exposes:
 
 - `GET /health`
-- CRUD routes for `/users`, `/projects`, and `/tasks`
+- CRUD routes for `/users`
 - WebAuthn RP routes at `/webauthn/register/options`, `/webauthn/register/verify`, `/webauthn/login/options`, and `/webauthn/login/verify`
+
+The starter schema is limited to users and auth tables so the application database can be designed next.
 
 Reset the local database with `node api/src/reset.js`. Runtime files under `api/data/*.sqlite*` stay untracked.
 

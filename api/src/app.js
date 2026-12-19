@@ -9,20 +9,6 @@ import { closeDatabase, openDatabase } from './db/index.js';
 import { createRepositories } from './db/repositories.js';
 import { getHealth } from './handlers/health.js';
 import {
-  createProject,
-  deleteProject,
-  getProject,
-  listProjects,
-  updateProject,
-} from './handlers/projects.js';
-import {
-  createTask,
-  deleteTask,
-  getTask,
-  listTasks,
-  updateTask,
-} from './handlers/tasks.js';
-import {
   createUser,
   deleteUser,
   getUser,
@@ -121,34 +107,6 @@ async function dispatch(context, req, url) {
     if (method === 'GET') return getUser(context, userMatch);
     if (method === 'PATCH') return updateUser(context, userMatch, await readJson(req));
     if (method === 'DELETE') return deleteUser(context, userMatch);
-  }
-
-  if (method === 'GET' && path === '/projects') {
-    return listProjects(context);
-  }
-  if (method === 'POST' && path === '/projects') {
-    return createProject(context, await readJson(req));
-  }
-
-  const projectMatch = matchPath(path, '/projects/:id');
-  if (projectMatch) {
-    if (method === 'GET') return getProject(context, projectMatch);
-    if (method === 'PATCH') return updateProject(context, projectMatch, await readJson(req));
-    if (method === 'DELETE') return deleteProject(context, projectMatch);
-  }
-
-  if (method === 'GET' && path === '/tasks') {
-    return listTasks(context, url.searchParams);
-  }
-  if (method === 'POST' && path === '/tasks') {
-    return createTask(context, await readJson(req));
-  }
-
-  const taskMatch = matchPath(path, '/tasks/:id');
-  if (taskMatch) {
-    if (method === 'GET') return getTask(context, taskMatch);
-    if (method === 'PATCH') return updateTask(context, taskMatch, await readJson(req));
-    if (method === 'DELETE') return deleteTask(context, taskMatch);
   }
 
   if (method === 'POST' && path === '/webauthn/register/options') {
