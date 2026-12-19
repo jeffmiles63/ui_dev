@@ -8,6 +8,7 @@ This repository holds the **browser client**. Passkey registration and sign-in s
 
 ```text
 ui_dev/
+├── AGENTS.md             # Instructions for coding agents
 ├── .env.example          # Frontend/UI environment placeholders (copy locally; do not commit secrets)
 ├── .gitignore
 ├── LICENSE
@@ -17,7 +18,7 @@ ui_dev/
         └── passkey.js    # Browser WebAuthn/passkey helper
 ```
 
-Add UI pages, components, and a bundler (Vite, Next.js, or similar) as the sandbox grows. Keep authentication ceremony logic in `src/auth/` and keep RP verification on the server.
+Add UI pages, components, and a bundler (Vite, Next.js, or similar) as the sandbox grows. Keep authentication ceremony logic in `src/auth/` and keep RP verification on the server. Coding agents should follow [AGENTS.md](AGENTS.md).
 
 ## Local environment setup
 
