@@ -12,6 +12,9 @@ This repository splits work between the **browser client** in `src/` and the **b
 
 ```text
 ui_dev/
+├── .github/
+│   └── workflows/
+│       └── ci.yml        # Automated checks on pull requests and pushes to main
 ├── AGENTS.md             # Agent instructions (this file)
 ├── .env.example          # Frontend/UI environment placeholders
 ├── .gitignore
@@ -25,7 +28,8 @@ ui_dev/
 │   └── test/             # API and database tests
 └── src/
     └── auth/
-        └── passkey.js    # Browser WebAuthn/passkey helper
+        ├── passkey.js    # Browser WebAuthn/passkey helper
+        └── passkey.test.js
 ```
 
 ### Responsibility split
@@ -72,7 +76,7 @@ ui_dev/
 
 ## Verification
 
-Before committing:
+GitHub Actions runs `.github/workflows/ci.yml` on every pull request targeting `main` and on every push to `main`. Keep those checks passing. Before committing, run the same commands locally:
 
 1. Syntax-check every changed JavaScript file. For the passkey helper:
 
@@ -80,7 +84,12 @@ Before committing:
    node --check src/auth/passkey.js
    ```
 
-2. If you change `src/auth/passkey.js`, also run a lightweight Node check of the pure helpers that do not need a browser, especially `base64urlEncode()` / `base64urlDecode()` round-trips (empty input, `ArrayBuffer`, typed-array views, and standard base64 decode).
+2. If you change `src/auth/passkey.js`, also run the helper tests. They cover the pure helpers that do not need a browser, especially `base64urlEncode()` / `base64urlDecode()` round-trips (empty input, `ArrayBuffer`, typed-array views, and standard base64 decode):
+
+   ```bash
+   node --test src/auth/passkey.test.js
+   ```
+
 3. If you change `api/`, follow the verification commands in `api/AGENTS.md`, including:
 
    ```bash
@@ -88,14 +97,14 @@ Before committing:
    ```
 
 4. Confirm `git status` excludes `.env`, `.env.local`, `api/.env`, `api/data/*.sqlite*`, `node_modules/`, and build output.
-5. If you add a bundler or test runner, run that project's documented checks and update this section with the new commands.
+5. If you add a bundler, frontend application prototype, or extra package, run that project's documented checks, extend `.github/workflows/ci.yml`, and update this section with the new commands.
 
 Browser WebAuthn ceremonies need a secure context and a running RP. Syntax checks and pure-function tests cover the helper's local behavior; they do not replace an end-to-end passkey test against that RP.
 
 ## Git and pull requests
 
 - Work on a focused branch. Keep commits small and describe why the change exists.
-- Open pull requests against `main` with a clear summary, the files or behavior that changed, and the verification you ran.
+- Open pull requests against `main` with a clear summary, the files or behavior that changed, and the verification you ran. GitHub Actions re-runs the automated checks on that pull request.
 - Update `README.md` and this file whenever layout, commands, environment variables, or tooling change. Update `api/AGENTS.md` when API layout, routes, schema, or verification commands change.
 - Keep `.env.example` in sync with documented `VITE_*` variables, and keep `api/.env.example` in sync with server-side variables.
 - Commit source and docs only. Leave secrets, generated local env files, runtime database files, and unrelated formatting churn out of the diff.
