@@ -24,7 +24,7 @@ describe('sqlite database', () => {
     assert.equal(repos.dataFields.getByKey('email').dataType, 'email');
     assert.deepEqual(
       db.prepare('SELECT id FROM schema_migrations ORDER BY id').all().map((row) => row.id),
-      ['001_initial_schema', '002_data_fields'],
+      ['001_initial_schema', '002_data_fields', '003_ui_metadata_json'],
     );
 
     const created = repos.users.create({
@@ -69,7 +69,7 @@ describe('sqlite database', () => {
         ],
       },
       defaultValue: 'low',
-      ui: {
+      ui_metadata: {
         widget: 'select',
         visible: true,
         readOnly: false,
@@ -81,7 +81,7 @@ describe('sqlite database', () => {
     assert.equal(stored.key, 'priority');
     assert.equal(stored.dataType, 'enum');
     assert.equal(stored.required, true);
-    assert.equal(stored.ui.widget, 'select');
+    assert.equal(stored.ui_metadata.widget, 'select');
     assert.equal(stored.constraints.options[1].value, 'high');
 
     const updated = repos.dataFields.update(created.id, {
@@ -90,7 +90,8 @@ describe('sqlite database', () => {
       sortOrder: 1,
     });
     assert.equal(updated.label, 'Ticket priority');
-    assert.equal(repos.dataFields.list({ group: 'workflow' })[0].sortOrder, 1);
+    assert.equal(repos.dataFields.getByGroup('workflow')[0].sortOrder, 1);
+    assert.equal(repos.dataFields.getByGroup('workflow')[0].key, 'priority');
 
     assert.equal(repos.dataFields.delete(created.id), true);
     assert.equal(repos.dataFields.getById(created.id), undefined);
@@ -133,6 +134,68 @@ describe('sqlite database', () => {
     const repos = createRepositories(db);
     assert.equal(repos.users.getById('usr_ada').email, 'ada@example.com');
     assert.equal(repos.dataFields.list().length, seedDataFields.length);
+    closeDatabase(db);
+  });
+
+  it('renames ui_json to ui_metadata_json on existing data_fields tables', () => {
+    const dbPath = join(mkdtempSync(join(tmpdir(), 'ui-dev-db-ui-json-')), 'legacy-ui.sqlite');
+    const legacy = new DatabaseSync(dbPath);
+    legacy.exec(`
+      PRAGMA foreign_keys = ON;
+      CREATE TABLE schema_migrations (
+        id TEXT PRIMARY KEY,
+        applied_at TEXT NOT NULL
+      );
+      CREATE TABLE users (
+        id TEXT PRIMARY KEY,
+        email TEXT NOT NULL UNIQUE,
+        display_name TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE TABLE data_fields (
+        id TEXT PRIMARY KEY,
+        field_key TEXT NOT NULL UNIQUE,
+        label TEXT NOT NULL,
+        description TEXT,
+        data_type TEXT NOT NULL,
+        group_name TEXT,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        required INTEGER NOT NULL DEFAULT 0,
+        constraints_json TEXT NOT NULL DEFAULT '{}',
+        default_value_json TEXT,
+        ui_json TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      INSERT INTO schema_migrations (id, applied_at)
+      VALUES
+        ('001_initial_schema', '2026-01-15T12:00:00.000Z'),
+        ('002_data_fields', '2026-01-15T12:00:00.000Z');
+      INSERT INTO users (id, email, display_name, created_at, updated_at)
+      VALUES ('usr_ada', 'ada@example.com', 'Ada Lovelace', '2026-01-15T12:00:00.000Z', '2026-01-15T12:00:00.000Z');
+      INSERT INTO data_fields (
+        id, field_key, label, description, data_type, group_name, sort_order,
+        required, constraints_json, default_value_json, ui_json, created_at, updated_at
+      ) VALUES (
+        'fld_legacy', 'legacyField', 'Legacy field', NULL, 'string', 'profile', 1,
+        0, '{}', NULL, '{"widget":"text","visible":true,"readOnly":false,"width":"full"}',
+        '2026-01-15T12:00:00.000Z', '2026-01-15T12:00:00.000Z'
+      );
+    `);
+    legacy.close();
+
+    const db = openDatabase(dbPath);
+    const columns = db.prepare('PRAGMA table_info(data_fields)').all().map((column) => column.name);
+    assert.equal(columns.includes('ui_metadata_json'), true);
+    assert.equal(columns.includes('ui_json'), false);
+    assert.equal(
+      db.prepare('SELECT id FROM schema_migrations WHERE id = ?').get('003_ui_metadata_json').id,
+      '003_ui_metadata_json',
+    );
+
+    const repos = createRepositories(db);
+    assert.equal(repos.dataFields.getByKey('legacyField').ui_metadata.widget, 'text');
     closeDatabase(db);
   });
 });

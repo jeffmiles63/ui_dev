@@ -39,7 +39,7 @@ export const WIDGETS_BY_TYPE = Object.freeze({
   array: Object.freeze(['tags', 'json']),
 });
 
-/** Default widget when the client omits `ui.widget`. */
+/** Default widget when the client omits `ui_metadata.widget`. */
 export const DEFAULT_WIDGET = Object.freeze({
   string: 'text',
   number: 'number',
@@ -364,12 +364,12 @@ export function normalizeUi(dataType, value, constraints = {}) {
     value = {};
   }
   if (!isPlainObject(value)) {
-    validationError('ui must be an object');
+    validationError('ui_metadata must be an object');
   }
 
   for (const key of Object.keys(value)) {
     if (!UI_KEYS.includes(key)) {
-      validationError(`ui.${key} is not a supported rendering hint`);
+      validationError(`ui_metadata.${key} is not a supported rendering hint`);
     }
   }
 
@@ -377,50 +377,61 @@ export function normalizeUi(dataType, value, constraints = {}) {
   const widget =
     value.widget === undefined
       ? DEFAULT_WIDGET[dataType]
-      : requireString(value.widget, 'ui.widget', { max: 32 });
+      : requireString(value.widget, 'ui_metadata.widget', { max: 32 });
   if (!allowedWidgets.includes(widget)) {
     validationError(
-      `ui.widget must be one of: ${allowedWidgets.join(', ')} for dataType ${dataType}`,
+      `ui_metadata.widget must be one of: ${allowedWidgets.join(', ')} for dataType ${dataType}`,
     );
   }
 
   /** @type {Record<string, unknown>} */
-  const ui = {
+  const uiMetadata = {
     widget,
-    visible: value.visible === undefined ? true : requireBoolean(value.visible, 'ui.visible'),
-    readOnly: value.readOnly === undefined ? false : requireBoolean(value.readOnly, 'ui.readOnly'),
-    width: value.width === undefined ? 'full' : requireString(value.width, 'ui.width', { max: 16 }),
+    visible:
+      value.visible === undefined
+        ? true
+        : requireBoolean(value.visible, 'ui_metadata.visible'),
+    readOnly:
+      value.readOnly === undefined
+        ? false
+        : requireBoolean(value.readOnly, 'ui_metadata.readOnly'),
+    width:
+      value.width === undefined
+        ? 'full'
+        : requireString(value.width, 'ui_metadata.width', { max: 16 }),
   };
 
-  if (!WIDTHS.includes(ui.width)) {
-    validationError(`ui.width must be one of: ${WIDTHS.join(', ')}`);
+  if (!WIDTHS.includes(uiMetadata.width)) {
+    validationError(`ui_metadata.width must be one of: ${WIDTHS.join(', ')}`);
   }
 
-  const placeholder = optionalString(value.placeholder, 'ui.placeholder', { max: 200 });
+  const placeholder = optionalString(value.placeholder, 'ui_metadata.placeholder', { max: 200 });
   if (placeholder !== undefined) {
-    ui.placeholder = placeholder;
+    uiMetadata.placeholder = placeholder;
   }
-  const helpText = optionalString(value.helpText, 'ui.helpText', { max: 500 });
+  const helpText = optionalString(value.helpText, 'ui_metadata.helpText', { max: 500 });
   if (helpText !== undefined) {
-    ui.helpText = helpText;
+    uiMetadata.helpText = helpText;
   }
-  const displayFormat = optionalString(value.displayFormat, 'ui.displayFormat', { max: 80 });
+  const displayFormat = optionalString(value.displayFormat, 'ui_metadata.displayFormat', {
+    max: 80,
+  });
   if (displayFormat !== undefined) {
-    ui.displayFormat = displayFormat;
+    uiMetadata.displayFormat = displayFormat;
   }
-  const unit = optionalString(value.unit, 'ui.unit', { max: 40 });
+  const unit = optionalString(value.unit, 'ui_metadata.unit', { max: 40 });
   if (unit !== undefined) {
-    ui.unit = unit;
+    uiMetadata.unit = unit;
   }
 
   if (value.optionLabels !== undefined) {
     if (dataType !== 'enum') {
-      validationError('ui.optionLabels is only valid for enum fields');
+      validationError('ui_metadata.optionLabels is only valid for enum fields');
     }
-    ui.optionLabels = normalizeOptionLabels(value.optionLabels, constraints.options);
+    uiMetadata.optionLabels = normalizeOptionLabels(value.optionLabels, constraints.options);
   }
 
-  return ui;
+  return uiMetadata;
 }
 
 /**
@@ -430,7 +441,7 @@ export function normalizeUi(dataType, value, constraints = {}) {
  */
 function normalizeOptionLabels(value, options) {
   if (!isPlainObject(value)) {
-    validationError('ui.optionLabels must be an object');
+    validationError('ui_metadata.optionLabels must be an object');
   }
 
   const allowed = new Set(
@@ -440,9 +451,13 @@ function normalizeOptionLabels(value, options) {
   const labels = {};
   for (const [optionValue, label] of Object.entries(value)) {
     if (!allowed.has(optionValue)) {
-      validationError(`ui.optionLabels.${optionValue} does not match a constraints.options value`);
+      validationError(
+        `ui_metadata.optionLabels.${optionValue} does not match a constraints.options value`,
+      );
     }
-    labels[optionValue] = requireString(label, `ui.optionLabels.${optionValue}`, { max: 120 });
+    labels[optionValue] = requireString(label, `ui_metadata.optionLabels.${optionValue}`, {
+      max: 120,
+    });
   }
   return labels;
 }
@@ -585,7 +600,7 @@ function assertOrderedBounds(value, constraints) {
  *     required: boolean,
  *     constraints: Record<string, unknown>,
  *     defaultValue: unknown,
- *     ui: Record<string, unknown>
+ *     ui_metadata: Record<string, unknown>
  *   }
  * }} [options]
  */
@@ -659,19 +674,19 @@ export function parseDataFieldInput(body, options = {}) {
     constraints,
   );
 
-  let uiInput = body.ui;
+  let uiInput = body.ui_metadata;
   if (uiInput === undefined && partial) {
-    uiInput = current.ui;
+    uiInput = current.ui_metadata;
     if (
       body.dataType !== undefined &&
       body.dataType !== current.dataType &&
-      !WIDGETS_BY_TYPE[dataType].includes(current.ui.widget)
+      !WIDGETS_BY_TYPE[dataType].includes(current.ui_metadata.widget)
     ) {
-      uiInput = { ...current.ui, widget: DEFAULT_WIDGET[dataType] };
+      uiInput = { ...current.ui_metadata, widget: DEFAULT_WIDGET[dataType] };
     }
   }
 
-  const ui = normalizeUi(dataType, uiInput ?? {}, constraints);
+  const ui_metadata = normalizeUi(dataType, uiInput ?? {}, constraints);
 
   return {
     key,
@@ -683,7 +698,7 @@ export function parseDataFieldInput(body, options = {}) {
     required,
     constraints,
     defaultValue,
-    ui,
+    ui_metadata,
   };
 }
 

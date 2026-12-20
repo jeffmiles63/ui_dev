@@ -8,7 +8,7 @@
  */
 
 import { parseDataFieldFilters, parseDataFieldInput } from '../data-fields.js';
-import { HttpError } from '../http.js';
+import { HttpError, requireString } from '../http.js';
 
 /**
  * @param {object} context
@@ -29,6 +29,15 @@ export function getDataField({ repos }, params) {
     throw new HttpError(404, 'NOT_FOUND', 'Data field not found');
   }
   return { status: 200, body: { data: field } };
+}
+
+/**
+ * @param {object} context
+ * @param {Record<string, string>} params
+ */
+export function getDataFieldsByGroup({ repos }, params) {
+  const group = requireString(params.group, 'group', { max: 64 });
+  return { status: 200, body: { data: repos.dataFields.getByGroup(group) } };
 }
 
 /**

@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS data_fields (
   required INTEGER NOT NULL DEFAULT 0,
   constraints_json TEXT NOT NULL DEFAULT '{}',
   default_value_json TEXT,
-  ui_json TEXT NOT NULL DEFAULT '{}',
+  ui_metadata_json TEXT NOT NULL DEFAULT '{}',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   CHECK (data_type IN (

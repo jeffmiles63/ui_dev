@@ -11,6 +11,7 @@ import {
   createDataField,
   deleteDataField,
   getDataField,
+  getDataFieldsByGroup,
   listDataFields,
   updateDataField,
 } from './handlers/data-fields.js';
@@ -121,6 +122,11 @@ async function dispatch(context, req, url) {
   }
   if (method === 'POST' && path === '/data-fields') {
     return createDataField(context, await readJson(req));
+  }
+
+  const dataFieldGroupMatch = matchPath(path, '/data-fields/groups/:group');
+  if (dataFieldGroupMatch && method === 'GET') {
+    return getDataFieldsByGroup(context, dataFieldGroupMatch);
   }
 
   const dataFieldMatch = matchPath(path, '/data-fields/:id');

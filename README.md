@@ -66,10 +66,10 @@ It listens on `http://localhost:3000` by default, allows CORS from `http://local
 
 - `GET /health`
 - CRUD routes for `/users`
-- CRUD routes for `/data-fields`, including list filters for group, data type, key, and search text
+- CRUD routes for `/data-fields`, including list filters for group, data type, key, and search text, plus `GET /data-fields/groups/:group`
 - WebAuthn RP routes at `/webauthn/register/options`, `/webauthn/register/verify`, `/webauthn/login/options`, and `/webauthn/login/verify`
 
-The schema includes users, auth tables, and a `data_fields` catalog for frontend application prototypes. Each field stores a stable key, label, data type (`string`, `number`, `integer`, `boolean`, `date`, `datetime`, `email`, `url`, `enum`, `json`, `array`), optional constraints and defaults, and UI rendering metadata such as widget, placeholder, help text, and layout width.
+The schema includes users, auth tables, and a `data_fields` catalog for frontend application prototypes. Each field stores a stable key, label, data type (`string`, `number`, `integer`, `boolean`, `date`, `datetime`, `email`, `url`, `enum`, `json`, `array`), optional constraints and defaults, and `ui_metadata` rendering hints such as widget, placeholder, help text, and layout width.
 
 Reset the local database with `node api/src/reset.js`. Runtime files under `api/data/*.sqlite*` stay untracked.
 

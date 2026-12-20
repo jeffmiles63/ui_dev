@@ -24,7 +24,7 @@ describe('data fields API', () => {
     assert.equal(listed.response.status, 200);
     assert.equal(listed.body.data.length, seedDataFields.length);
     assert.equal(listed.body.data[0].key, 'newsletter');
-    assert.equal(listed.body.data[0].ui.widget, 'toggle');
+    assert.equal(listed.body.data[0].ui_metadata.widget, 'toggle');
     assert.equal(listed.body.data[3].key, 'displayName');
     assert.equal(listed.body.data[3].dataType, 'string');
   });
@@ -34,6 +34,14 @@ describe('data fields API', () => {
     assert.equal(profile.response.status, 200);
     assert.equal(profile.body.data.every((field) => field.group === 'profile'), true);
     assert.equal(profile.body.data.length, 6);
+
+    const grouped = await apiFetch(harness.baseUrl, '/data-fields/groups/profile');
+    assert.equal(grouped.response.status, 200);
+    assert.deepEqual(
+      grouped.body.data.map((field) => field.key),
+      profile.body.data.map((field) => field.key),
+    );
+    assert.equal(grouped.body.data[0].key, 'displayName');
 
     const strings = await apiFetch(harness.baseUrl, '/data-fields?dataType=string');
     assert.deepEqual(
@@ -69,7 +77,7 @@ describe('data fields API', () => {
         required: true,
         constraints: { min: 0, max: 100, step: 0.5 },
         defaultValue: 10,
-        ui: {
+        ui_metadata: {
           widget: 'slider',
           unit: 'pts',
           helpText: 'Drag to set a score.',
@@ -79,8 +87,8 @@ describe('data fields API', () => {
     });
     assert.equal(created.response.status, 201);
     assert.equal(created.body.data.key, 'score');
-    assert.equal(created.body.data.ui.widget, 'slider');
-    assert.equal(created.body.data.ui.visible, true);
+    assert.equal(created.body.data.ui_metadata.widget, 'slider');
+    assert.equal(created.body.data.ui_metadata.visible, true);
     assert.equal(created.body.data.defaultValue, 10);
     const fieldId = created.body.data.id;
 
@@ -93,12 +101,12 @@ describe('data fields API', () => {
       method: 'PATCH',
       body: JSON.stringify({
         label: 'Quality score',
-        ui: { widget: 'number', unit: 'pts', width: 'full' },
+        ui_metadata: { widget: 'number', unit: 'pts', width: 'full' },
       }),
     });
     assert.equal(updated.response.status, 200);
     assert.equal(updated.body.data.label, 'Quality score');
-    assert.equal(updated.body.data.ui.widget, 'number');
+    assert.equal(updated.body.data.ui_metadata.widget, 'number');
     assert.equal(updated.body.data.dataType, 'number');
 
     const deleted = await apiFetch(harness.baseUrl, `/data-fields/${fieldId}`, {
@@ -111,7 +119,7 @@ describe('data fields API', () => {
     assert.equal(missing.body.error.code, 'NOT_FOUND');
   });
 
-  it('fills a default widget when ui metadata is omitted', async () => {
+  it('fills a default widget when ui_metadata is omitted', async () => {
     const created = await apiFetch(harness.baseUrl, '/data-fields', {
       method: 'POST',
       body: JSON.stringify({
@@ -121,8 +129,8 @@ describe('data fields API', () => {
       }),
     });
     assert.equal(created.response.status, 201);
-    assert.equal(created.body.data.ui.widget, 'datetimepicker');
-    assert.equal(created.body.data.ui.width, 'full');
+    assert.equal(created.body.data.ui_metadata.widget, 'datetimepicker');
+    assert.equal(created.body.data.ui_metadata.width, 'full');
     assert.equal(created.body.data.required, false);
 
     await apiFetch(harness.baseUrl, `/data-fields/${created.body.data.id}`, {
@@ -161,11 +169,11 @@ describe('data fields API', () => {
         key: 'enabled',
         label: 'Enabled',
         dataType: 'boolean',
-        ui: { widget: 'textarea' },
+        ui_metadata: { widget: 'textarea' },
       }),
     });
     assert.equal(badWidget.response.status, 400);
-    assert.match(badWidget.body.error.message, /ui\.widget/);
+    assert.match(badWidget.body.error.message, /ui_metadata\.widget/);
 
     const missingOptions = await apiFetch(harness.baseUrl, '/data-fields', {
       method: 'POST',
@@ -207,11 +215,11 @@ describe('data fields API', () => {
         key: 'nickname',
         label: 'Nickname',
         dataType: 'string',
-        ui: { widget: 'text', color: 'blue' },
+        ui_metadata: { widget: 'text', color: 'blue' },
       }),
     });
     assert.equal(unknownUi.response.status, 400);
-    assert.match(unknownUi.body.error.message, /ui\.color/);
+    assert.match(unknownUi.body.error.message, /ui_metadata\.color/);
   });
 
   it('returns not found for missing field updates and deletes', async () => {

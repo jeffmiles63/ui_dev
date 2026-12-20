@@ -53,11 +53,11 @@ node api/src/reset.js
 - Schema lives in `api/src/db/schema.sql`. Apply it through `migrate()` in `api/src/db/index.js`. When the schema changes, add a new migration id and keep existing local files upgradeable.
 - Seed data lives in `api/src/db/seed.js`. Empty databases are seeded on startup. Use `node api/src/reset.js` to wipe and restore the starter rows.
 - Tables: `users`, auth tables `webauthn_credentials`, `webauthn_challenges`, and `sessions`, plus `data_fields` for UI prototype field catalogs.
-- `data_fields` stores `field_key`, `label`, optional `description`, `data_type`, grouping/order (`group_name`, `sort_order`), `required`, JSON `constraints_json` (min/max, pattern, enum options, and similar), optional JSON `default_value_json`, and JSON `ui_json` rendering hints such as widget, placeholder, help text, width, and option labels.
+- `data_fields` stores `field_key`, `label`, optional `description`, `data_type`, grouping/order (`group_name`, `sort_order`), `required`, JSON `constraints_json` (min/max, pattern, enum options, and similar), optional JSON `default_value_json`, and JSON `ui_metadata_json` rendering hints such as widget, placeholder, help text, width, and option labels.
 - Supported `data_type` values: `string`, `number`, `integer`, `boolean`, `date`, `datetime`, `email`, `url`, `enum`, `json`, and `array`.
-- If a local SQLite file was created from an earlier schema, startup applies `002_data_fields` and creates `data_fields`. Run `node api/src/reset.js` to wipe and restore the starter rows.
+- If a local SQLite file was created from an earlier schema, startup applies `002_data_fields` and creates `data_fields`. Migration `003_ui_metadata_json` renames the earlier `ui_json` column to `ui_metadata_json`. Run `node api/src/reset.js` to wipe and restore the starter rows.
 - Runtime files such as `api/data/*.sqlite`, `api/data/*.db`, and WAL/SHM companions stay untracked. Commit schema, seed, and repositories only.
-- Map rows to camelCase JSON in repositories (`displayName`, `ownerId`, `createdAt`). Keep SQL column names snake_case.
+- Map rows to camelCase JSON in repositories (`displayName`, `ownerId`, `createdAt`). Keep SQL column names snake_case. The data field UI payload uses `ui_metadata`.
 - Enable `PRAGMA foreign_keys = ON` on every connection.
 
 ## API design conventions
@@ -70,6 +70,7 @@ Use RESTful routes and JSON bodies.
 | `GET/POST` | `/users` | List or create users |
 | `GET/PATCH/DELETE` | `/users/:id` | Read, update, or delete a user |
 | `GET/POST` | `/data-fields` | List or create data field definitions |
+| `GET` | `/data-fields/groups/:group` | List data fields in one group |
 | `GET/PATCH/DELETE` | `/data-fields/:id` | Read, update, or delete a data field |
 | `POST` | `/webauthn/register/options` | Issue registration options and a challenge |
 | `POST` | `/webauthn/register/verify` | Verify a registration response and store the credential |
@@ -87,7 +88,7 @@ Status codes: `200` read/update, `201` create, `204` delete, `400` validation or
 
 Validate input in handlers before writing. Reject invalid emails and missing records. Add the same pattern when new resources are introduced.
 
-`GET /data-fields` accepts optional query filters `group`, `dataType`, `key`, and `q` (search over key, label, and description). Results are ordered by group, `sortOrder`, then key. Create and update payloads use camelCase JSON (`dataType`, `sortOrder`, `defaultValue`, `ui`) and must pass the validators in `api/src/data-fields.js`. Duplicate field keys return `409`.
+`GET /data-fields` accepts optional query filters `group`, `dataType`, `key`, and `q` (search over key, label, and description). Results are ordered by group, `sortOrder`, then key. `GET /data-fields/groups/:group` calls `repos.dataFields.getByGroup(group)` and returns that group's fields ordered by `sortOrder`, then key. Create and update payloads use JSON keys such as `dataType`, `sortOrder`, `defaultValue`, and `ui_metadata`, and must pass the validators in `api/src/data-fields.js`. Duplicate field keys return `409`.
 
 CORS: allow `ALLOWED_ORIGIN` (default `http://localhost:5173`), allow credentials, and answer `OPTIONS` preflight. Keep `Access-Control-Allow-Origin` aligned with `RP_ORIGIN` and the UI `VITE_RP_ORIGIN`.
 

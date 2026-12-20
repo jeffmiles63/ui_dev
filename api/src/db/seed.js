@@ -36,7 +36,7 @@ export const seedDataFields = [
     required: true,
     constraints: { minLength: 1, maxLength: 120 },
     defaultValue: null,
-    ui: {
+    ui_metadata: {
       widget: 'text',
       placeholder: 'Ada Lovelace',
       helpText: 'Shown on the profile header.',
@@ -56,7 +56,7 @@ export const seedDataFields = [
     required: true,
     constraints: { maxLength: 254 },
     defaultValue: null,
-    ui: {
+    ui_metadata: {
       widget: 'email',
       placeholder: 'ada@example.com',
       visible: true,
@@ -75,7 +75,7 @@ export const seedDataFields = [
     required: false,
     constraints: { min: 0, max: 130, step: 1 },
     defaultValue: null,
-    ui: {
+    ui_metadata: {
       widget: 'number',
       unit: 'years',
       visible: true,
@@ -94,7 +94,7 @@ export const seedDataFields = [
     required: false,
     constraints: {},
     defaultValue: false,
-    ui: {
+    ui_metadata: {
       widget: 'toggle',
       helpText: 'Turn on to receive occasional updates.',
       visible: true,
@@ -119,7 +119,7 @@ export const seedDataFields = [
       ],
     },
     defaultValue: 'viewer',
-    ui: {
+    ui_metadata: {
       widget: 'select',
       visible: true,
       readOnly: false,
@@ -142,7 +142,7 @@ export const seedDataFields = [
     required: false,
     constraints: {},
     defaultValue: null,
-    ui: {
+    ui_metadata: {
       widget: 'url',
       placeholder: 'https://example.com',
       visible: true,
@@ -161,7 +161,7 @@ export const seedDataFields = [
     required: false,
     constraints: { min: '1900-01-01' },
     defaultValue: null,
-    ui: {
+    ui_metadata: {
       widget: 'datepicker',
       displayFormat: 'YYYY-MM-DD',
       visible: true,
@@ -180,7 +180,7 @@ export const seedDataFields = [
     required: false,
     constraints: { maxLength: 2000 },
     defaultValue: null,
-    ui: {
+    ui_metadata: {
       widget: 'textarea',
       placeholder: 'Add notes for this prototype record.',
       visible: true,
@@ -199,7 +199,7 @@ export const seedDataFields = [
     required: false,
     constraints: { maxItems: 12, itemType: 'string' },
     defaultValue: [],
-    ui: {
+    ui_metadata: {
       widget: 'tags',
       placeholder: 'Add a tag',
       visible: true,
@@ -288,7 +288,7 @@ function insertSeedDataFields(db) {
   const insertField = db.prepare(`
     INSERT INTO data_fields (
       id, field_key, label, description, data_type, group_name, sort_order,
-      required, constraints_json, default_value_json, ui_json, created_at, updated_at
+      required, constraints_json, default_value_json, ui_metadata_json, created_at, updated_at
     )
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
@@ -305,7 +305,7 @@ function insertSeedDataFields(db) {
       field.required ? 1 : 0,
       JSON.stringify(field.constraints),
       field.defaultValue === null ? null : JSON.stringify(field.defaultValue),
-      JSON.stringify(field.ui),
+      JSON.stringify(field.ui_metadata),
       SEED_TIMESTAMP,
       SEED_TIMESTAMP,
     );

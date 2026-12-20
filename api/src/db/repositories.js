@@ -121,7 +121,7 @@ function mapDataField(row) {
     required: Boolean(row.required),
     constraints: JSON.parse(row.constraints_json),
     defaultValue: row.default_value_json == null ? null : JSON.parse(row.default_value_json),
-    ui: JSON.parse(row.ui_json),
+    ui_metadata: JSON.parse(row.ui_metadata_json),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -146,6 +146,10 @@ function createDataFieldRepository(db) {
      * @param {{ group?: string, dataType?: string, key?: string, q?: string }} [filters]
      */
     list(filters = {}) {
+      if (filters.group && !filters.dataType && !filters.key && !filters.q) {
+        return this.getByGroup(filters.group);
+      }
+
       const clauses = [];
       const params = [];
 
@@ -187,6 +191,21 @@ function createDataFieldRepository(db) {
       const row = toPlain(db.prepare('SELECT * FROM data_fields WHERE field_key = ?').get(key));
       return row ? mapDataField(row) : undefined;
     },
+    /**
+     * Return fields in one group, ordered for form rendering.
+     *
+     * @param {string} group
+     */
+    getByGroup(group) {
+      return db
+        .prepare(`
+          SELECT * FROM data_fields
+          WHERE group_name = ?
+          ORDER BY sort_order ASC, field_key ASC
+        `)
+        .all(group)
+        .map(mapDataField);
+    },
     create(input) {
       const now = new Date().toISOString();
       const field = {
@@ -198,7 +217,7 @@ function createDataFieldRepository(db) {
       db.prepare(`
         INSERT INTO data_fields (
           id, field_key, label, description, data_type, group_name, sort_order,
-          required, constraints_json, default_value_json, ui_json, created_at, updated_at
+          required, constraints_json, default_value_json, ui_metadata_json, created_at, updated_at
         )
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
@@ -212,7 +231,7 @@ function createDataFieldRepository(db) {
         field.required ? 1 : 0,
         JSON.stringify(field.constraints),
         field.defaultValue === null ? null : JSON.stringify(field.defaultValue),
-        JSON.stringify(field.ui),
+        JSON.stringify(field.ui_metadata),
         field.createdAt,
         field.updatedAt,
       );
@@ -232,7 +251,7 @@ function createDataFieldRepository(db) {
         UPDATE data_fields
         SET field_key = ?, label = ?, description = ?, data_type = ?, group_name = ?,
             sort_order = ?, required = ?, constraints_json = ?, default_value_json = ?,
-            ui_json = ?, updated_at = ?
+            ui_metadata_json = ?, updated_at = ?
         WHERE id = ?
       `).run(
         next.key,
@@ -244,7 +263,7 @@ function createDataFieldRepository(db) {
         next.required ? 1 : 0,
         JSON.stringify(next.constraints),
         next.defaultValue === null ? null : JSON.stringify(next.defaultValue),
-        JSON.stringify(next.ui),
+        JSON.stringify(next.ui_metadata),
         next.updatedAt,
         id,
       );
