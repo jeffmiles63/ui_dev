@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   checks:
-    name: Syntax, helper, and API checks
+    name: Syntax, helper, widget, and API checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -45,6 +45,9 @@ jobs:
 
       - name: Passkey helper checks
         run: node --test src/auth/passkey.test.js
+
+      - name: UI widget checks
+        run: node --test src/widgets/widgets.test.js
 
       - name: Mock API tests
         run: node --test api/test/*.test.js

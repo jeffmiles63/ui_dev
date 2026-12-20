@@ -23,9 +23,11 @@ ui_dev/
 │   ├── src/
 │   └── test/
 └── src/
-    └── auth/
-        ├── passkey.js    # Browser WebAuthn/passkey helper
-        └── passkey.test.js
+    ├── auth/
+    │   ├── passkey.js    # Browser WebAuthn/passkey helper
+    │   └── passkey.test.js
+    ├── widgets/          # Data-field widgets, registry, and field renderer
+    └── pages/            # Widget prototype page and static server
 ```
 
 Add UI pages, components, and a bundler (Vite, Next.js, or similar) as the sandbox grows. Keep authentication ceremony logic in `src/auth/` and keep RP verification, persistence, and session minting in `api/`. Coding agents should follow [AGENTS.md](AGENTS.md). API work should also follow [api/AGENTS.md](api/AGENTS.md).
@@ -75,19 +77,48 @@ Reset the local database with `node api/src/reset.js`. Runtime files under `api/
 
 `MOCK_WEBAUTHN=true` is a local development shortcut: the RP issues CSPRNG challenges, checks origin and single-use expiry, and stores mock credentials, but it skips authenticator signature verification. Production Relying Parties must perform full WebAuthn verification.
 
+### Data field widgets
+
+`src/widgets/` renders mock API `data_fields` records as accessible browser controls. The registry covers every widget in `WIDGETS_BY_TYPE`:
+
+| Data type | Widgets |
+| --- | --- |
+| `string` | `text`, `textarea`, `password` |
+| `number`, `integer` | `number`, `slider` |
+| `boolean` | `toggle`, `checkbox` |
+| `date` | `datepicker` |
+| `datetime` | `datetimepicker` |
+| `email` | `email`, `text` |
+| `url` | `url`, `text` |
+| `enum` | `select`, `radio` |
+| `json` | `json`, `textarea` |
+| `array` | `tags`, `json` |
+
+`renderField()` and `renderFields()` read `ui_metadata.widget` or the default widget for the field `dataType`. They apply `label`, `description`, `required`, `defaultValue`, constraints (min/max, lengths, step, pattern, enum options, item limits), and UI hints such as placeholder, help text, `readOnly`, `visible`/`hidden`, width, option labels, and unit/prefix/suffix. Each field instance supports `getValue()`, `setValue()`, `subscribe()`, and `validate()`.
+
+Start the mock API, then serve the prototype from the repository root:
+
+```bash
+node api/src/server.js
+node src/pages/serve.js
+```
+
+Open `http://localhost:5173/src/pages/widgets.html`. The page loads `GET /data-fields` and `GET /data-fields/groups/:group`, and it also shows a gallery of every catalog widget. Use `http://localhost` rather than `127.0.0.1` so the request origin matches the mock API CORS default.
+
 ### Syntax and helper checks
 
-The passkey helper and mock API are plain JavaScript with no package install required. Node 22 is the runtime used by this sandbox:
+The passkey helper, widgets, and mock API are plain JavaScript with no package install required. Node 22 is the runtime used by this sandbox:
 
 ```bash
 node --check src/auth/passkey.js
 node --test src/auth/passkey.test.js
+node --test src/widgets/widgets.test.js
 node --test api/test/*.test.js
 ```
 
 ### Automated pull request checks
 
-GitHub Actions runs the same checks on every pull request targeting `main` and on every push to `main`. The workflow in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) uses Node 22, syntax-checks tracked JavaScript files, runs the passkey helper tests and the `api/` test suite, then starts the mock API and confirms `GET /health`. Outdated pull request runs are cancelled when a newer commit is pushed. Add jobs or steps to that workflow when frontend application prototypes or extra packages introduce their own install, lint, test, or build commands.
+GitHub Actions runs the same checks on every pull request targeting `main` and on every push to `main`. The workflow in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) uses Node 22, syntax-checks tracked JavaScript files, runs the passkey helper tests, the UI widget tests, and the `api/` test suite, then starts the mock API and confirms `GET /health`. Outdated pull request runs are cancelled when a newer commit is pushed. Add jobs or steps to that workflow when frontend application prototypes or extra packages introduce their own install, lint, test, or build commands.
 
 ## How the passkey helper fits with a backend Relying Party
 

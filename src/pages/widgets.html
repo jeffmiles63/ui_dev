@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%230f766e'/></svg>" />
+    <title>Data field widgets</title>
+    <link rel="stylesheet" href="../widgets/widgets.css" />
+    <link rel="stylesheet" href="./widgets.css" />
+  </head>
+  <body>
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">UI prototype</p>
+        <h1>Data field widgets</h1>
+        <p class="lede">
+          Preview every widget from the mock API <code>data_fields</code> catalog.
+          Fields load from <code>GET /data-fields</code> and
+          <code>GET /data-fields/groups/:group</code>.
+        </p>
+      </div>
+      <form id="api-form" class="api-form">
+        <label for="api-base">API base URL</label>
+        <div class="api-row">
+          <input id="api-base" name="api" type="url" value="http://localhost:3000" />
+          <button type="submit">Reload fields</button>
+        </div>
+      </form>
+    </header>
+
+    <main>
+      <section class="toolbar" aria-label="Catalog filters">
+        <div class="group-filters" id="group-filters">
+          <button type="button" data-group="" class="is-active">All groups</button>
+        </div>
+        <p id="status" class="status" role="status">Start the mock API, then reload fields.</p>
+      </section>
+
+      <section>
+        <h2>Catalog fields</h2>
+        <div id="catalog-root"></div>
+      </section>
+
+      <section>
+        <h2>Widget gallery</h2>
+        <p class="lede">
+          Sample fields for every widget in <code>WIDGETS_BY_TYPE</code>, including
+          types the seed catalog does not store yet.
+        </p>
+        <div id="gallery-root"></div>
+      </section>
+
+      <section class="preview-panel">
+        <div class="preview-header">
+          <h2>Current values</h2>
+          <button type="button" id="validate-btn">Validate</button>
+        </div>
+        <pre id="values-json" tabindex="0"></pre>
+        <p id="validation-summary" class="status" role="status"></p>
+      </section>
+    </main>
+
+    <script type="module" src="./widgets.js"></script>
+  </body>
+</html>
