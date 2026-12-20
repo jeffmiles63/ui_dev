@@ -7,6 +7,14 @@
 import { loadConfig } from './config.js';
 import { closeDatabase, openDatabase } from './db/index.js';
 import { createRepositories } from './db/repositories.js';
+import {
+  createDataField,
+  deleteDataField,
+  getDataField,
+  getDataFieldsByGroup,
+  listDataFields,
+  updateDataField,
+} from './handlers/data-fields.js';
 import { getHealth } from './handlers/health.js';
 import {
   createUser,
@@ -107,6 +115,25 @@ async function dispatch(context, req, url) {
     if (method === 'GET') return getUser(context, userMatch);
     if (method === 'PATCH') return updateUser(context, userMatch, await readJson(req));
     if (method === 'DELETE') return deleteUser(context, userMatch);
+  }
+
+  if (method === 'GET' && path === '/data-fields') {
+    return listDataFields(context, url.searchParams);
+  }
+  if (method === 'POST' && path === '/data-fields') {
+    return createDataField(context, await readJson(req));
+  }
+
+  const dataFieldGroupMatch = matchPath(path, '/data-fields/groups/:group');
+  if (dataFieldGroupMatch && method === 'GET') {
+    return getDataFieldsByGroup(context, dataFieldGroupMatch);
+  }
+
+  const dataFieldMatch = matchPath(path, '/data-fields/:id');
+  if (dataFieldMatch) {
+    if (method === 'GET') return getDataField(context, dataFieldMatch);
+    if (method === 'PATCH') return updateDataField(context, dataFieldMatch, await readJson(req));
+    if (method === 'DELETE') return deleteDataField(context, dataFieldMatch);
   }
 
   if (method === 'POST' && path === '/webauthn/register/options') {

@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { seedIfEmpty } from './seed.js';
 
 const SCHEMA_PATH = resolve(dirname(fileURLToPath(import.meta.url)), 'schema.sql');
-const MIGRATION_ID = '001_initial_schema';
+const MIGRATION_IDS = ['001_initial_schema', '002_data_fields'];
 
 /**
  * Convert a SQLite row into a plain object.
@@ -51,7 +51,11 @@ export function openDatabase(dbPath, options = {}) {
 }
 
 /**
- * Apply the current schema and record the migration id.
+ * Apply the current schema and record any missing migration ids.
+ *
+ * `schema.sql` uses `IF NOT EXISTS`, so existing local databases pick up new
+ * tables such as `data_fields` without a wipe. Each applied id is stored in
+ * `schema_migrations`.
  *
  * @param {import('node:sqlite').DatabaseSync} db
  */
@@ -59,14 +63,16 @@ export function migrate(db) {
   const schema = readFileSync(SCHEMA_PATH, 'utf8');
   db.exec(schema);
 
-  const existing = db
-    .prepare('SELECT id FROM schema_migrations WHERE id = ?')
-    .get(MIGRATION_ID);
+  const select = db.prepare('SELECT id FROM schema_migrations WHERE id = ?');
+  const insert = db.prepare(
+    'INSERT INTO schema_migrations (id, applied_at) VALUES (?, ?)',
+  );
+  const appliedAt = new Date().toISOString();
 
-  if (!existing) {
-    db.prepare(
-      'INSERT INTO schema_migrations (id, applied_at) VALUES (?, ?)',
-    ).run(MIGRATION_ID, new Date().toISOString());
+  for (const migrationId of MIGRATION_IDS) {
+    if (!select.get(migrationId)) {
+      insert.run(migrationId, appliedAt);
+    }
   }
 }
 

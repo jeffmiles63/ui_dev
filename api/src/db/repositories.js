@@ -1,5 +1,5 @@
 /**
- * Data-access helpers for users, WebAuthn, and sessions.
+ * Data-access helpers for users, data fields, WebAuthn, and sessions.
  *
  * Handlers should go through this module instead of issuing SQL directly.
  * Add repositories here when new application tables are designed.
@@ -16,6 +16,7 @@ import { toPlain } from './index.js';
 export function createRepositories(db) {
   return {
     users: createUserRepository(db),
+    dataFields: createDataFieldRepository(db),
     credentials: createCredentialRepository(db),
     challenges: createChallengeRepository(db),
     sessions: createSessionRepository(db),
@@ -100,6 +101,176 @@ function createUserRepository(db) {
     },
     delete(id) {
       const result = db.prepare('DELETE FROM users WHERE id = ?').run(id);
+      return result.changes > 0;
+    },
+  };
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ */
+function mapDataField(row) {
+  return {
+    id: row.id,
+    key: row.field_key,
+    label: row.label,
+    description: row.description,
+    dataType: row.data_type,
+    group: row.group_name,
+    sortOrder: row.sort_order,
+    required: Boolean(row.required),
+    constraints: JSON.parse(row.constraints_json),
+    defaultValue: row.default_value_json == null ? null : JSON.parse(row.default_value_json),
+    ui_metadata: JSON.parse(row.ui_metadata_json),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+/**
+ * Escape `%`, `_`, and `\` so list search treats them as literal characters.
+ *
+ * @param {string} value
+ * @returns {string}
+ */
+function escapeLike(value) {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
+/**
+ * @param {import('node:sqlite').DatabaseSync} db
+ */
+function createDataFieldRepository(db) {
+  return {
+    /**
+     * @param {{ group?: string, dataType?: string, key?: string, q?: string }} [filters]
+     */
+    list(filters = {}) {
+      if (filters.group && !filters.dataType && !filters.key && !filters.q) {
+        return this.getByGroup(filters.group);
+      }
+
+      const clauses = [];
+      const params = [];
+
+      if (filters.group) {
+        clauses.push('group_name = ?');
+        params.push(filters.group);
+      }
+      if (filters.dataType) {
+        clauses.push('data_type = ?');
+        params.push(filters.dataType);
+      }
+      if (filters.key) {
+        clauses.push('field_key = ?');
+        params.push(filters.key);
+      }
+      if (filters.q) {
+        clauses.push(
+          "(field_key LIKE ? ESCAPE '\\' OR label LIKE ? ESCAPE '\\' OR IFNULL(description, '') LIKE ? ESCAPE '\\')",
+        );
+        const like = `%${escapeLike(filters.q)}%`;
+        params.push(like, like, like);
+      }
+
+      const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+      return db
+        .prepare(`
+          SELECT * FROM data_fields
+          ${where}
+          ORDER BY COALESCE(group_name, ''), sort_order ASC, field_key ASC
+        `)
+        .all(...params)
+        .map(mapDataField);
+    },
+    getById(id) {
+      const row = toPlain(db.prepare('SELECT * FROM data_fields WHERE id = ?').get(id));
+      return row ? mapDataField(row) : undefined;
+    },
+    getByKey(key) {
+      const row = toPlain(db.prepare('SELECT * FROM data_fields WHERE field_key = ?').get(key));
+      return row ? mapDataField(row) : undefined;
+    },
+    /**
+     * Return fields in one group, ordered for form rendering.
+     *
+     * @param {string} group
+     */
+    getByGroup(group) {
+      return db
+        .prepare(`
+          SELECT * FROM data_fields
+          WHERE group_name = ?
+          ORDER BY sort_order ASC, field_key ASC
+        `)
+        .all(group)
+        .map(mapDataField);
+    },
+    create(input) {
+      const now = new Date().toISOString();
+      const field = {
+        id: `fld_${randomUUID()}`,
+        ...input,
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.prepare(`
+        INSERT INTO data_fields (
+          id, field_key, label, description, data_type, group_name, sort_order,
+          required, constraints_json, default_value_json, ui_metadata_json, created_at, updated_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        field.id,
+        field.key,
+        field.label,
+        field.description,
+        field.dataType,
+        field.group,
+        field.sortOrder,
+        field.required ? 1 : 0,
+        JSON.stringify(field.constraints),
+        field.defaultValue === null ? null : JSON.stringify(field.defaultValue),
+        JSON.stringify(field.ui_metadata),
+        field.createdAt,
+        field.updatedAt,
+      );
+      return field;
+    },
+    update(id, input) {
+      const current = this.getById(id);
+      if (!current) {
+        return undefined;
+      }
+      const next = {
+        ...current,
+        ...input,
+        updatedAt: new Date().toISOString(),
+      };
+      db.prepare(`
+        UPDATE data_fields
+        SET field_key = ?, label = ?, description = ?, data_type = ?, group_name = ?,
+            sort_order = ?, required = ?, constraints_json = ?, default_value_json = ?,
+            ui_metadata_json = ?, updated_at = ?
+        WHERE id = ?
+      `).run(
+        next.key,
+        next.label,
+        next.description,
+        next.dataType,
+        next.group,
+        next.sortOrder,
+        next.required ? 1 : 0,
+        JSON.stringify(next.constraints),
+        next.defaultValue === null ? null : JSON.stringify(next.defaultValue),
+        JSON.stringify(next.ui_metadata),
+        next.updatedAt,
+        id,
+      );
+      return next;
+    },
+    delete(id) {
+      const result = db.prepare('DELETE FROM data_fields WHERE id = ?').run(id);
       return result.changes > 0;
     },
   };
