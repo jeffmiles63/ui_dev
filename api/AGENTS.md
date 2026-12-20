@@ -55,7 +55,7 @@ node api/src/reset.js
 - Tables: `users`, auth tables `webauthn_credentials`, `webauthn_challenges`, and `sessions`, plus `data_fields` for UI prototype field catalogs.
 - `data_fields` stores `field_key`, `label`, optional `description`, `data_type`, grouping/order (`group_name`, `sort_order`), `required`, JSON `constraints_json` (min/max, pattern, enum options, and similar), optional JSON `default_value_json`, and JSON `ui_metadata_json` rendering hints such as widget, placeholder, help text, width, and option labels.
 - Supported `data_type` values: `string`, `number`, `integer`, `boolean`, `date`, `datetime`, `email`, `url`, `enum`, `json`, and `array`.
-- If a local SQLite file was created from an earlier schema, startup applies `002_data_fields` and creates `data_fields`. Migration `003_ui_metadata_json` renames the earlier `ui_json` column to `ui_metadata_json`. Run `node api/src/reset.js` to wipe and restore the starter rows.
+- If a local SQLite file was created from an earlier schema, startup applies `002_data_fields` and creates `data_fields` with `ui_metadata_json`. Run `node api/src/reset.js` to wipe and restore the starter rows.
 - Runtime files such as `api/data/*.sqlite`, `api/data/*.db`, and WAL/SHM companions stay untracked. Commit schema, seed, and repositories only.
 - Map rows to camelCase JSON in repositories (`displayName`, `ownerId`, `createdAt`). Keep SQL column names snake_case. The data field UI payload uses `ui_metadata`.
 - Enable `PRAGMA foreign_keys = ON` on every connection.

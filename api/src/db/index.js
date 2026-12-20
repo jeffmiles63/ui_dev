@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { seedIfEmpty } from './seed.js';
 
 const SCHEMA_PATH = resolve(dirname(fileURLToPath(import.meta.url)), 'schema.sql');
-const MIGRATION_IDS = ['001_initial_schema', '002_data_fields', '003_ui_metadata_json'];
+const MIGRATION_IDS = ['001_initial_schema', '002_data_fields'];
 
 /**
  * Convert a SQLite row into a plain object.
@@ -62,7 +62,6 @@ export function openDatabase(dbPath, options = {}) {
 export function migrate(db) {
   const schema = readFileSync(SCHEMA_PATH, 'utf8');
   db.exec(schema);
-  renameUiJsonColumn(db);
 
   const select = db.prepare('SELECT id FROM schema_migrations WHERE id = ?');
   const insert = db.prepare(
@@ -74,20 +73,6 @@ export function migrate(db) {
     if (!select.get(migrationId)) {
       insert.run(migrationId, appliedAt);
     }
-  }
-}
-
-/**
- * Rename the earlier `ui_json` column when a local database was created from
- * the first `data_fields` schema.
- *
- * @param {import('node:sqlite').DatabaseSync} db
- */
-function renameUiJsonColumn(db) {
-  const columns = db.prepare('PRAGMA table_info(data_fields)').all();
-  const names = new Set(columns.map((column) => column.name));
-  if (names.has('ui_json') && !names.has('ui_metadata_json')) {
-    db.exec('ALTER TABLE data_fields RENAME COLUMN ui_json TO ui_metadata_json');
   }
 }
 
