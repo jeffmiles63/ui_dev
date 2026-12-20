@@ -1,0 +1,117 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--df-bg);
+  color: var(--df-ink);
+}
+
+.page-header,
+main {
+  width: min(1100px, calc(100% - 2rem));
+  margin: 0 auto;
+}
+
+.page-header {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 1.5rem;
+  padding: 2rem 0 1rem;
+}
+
+.eyebrow {
+  margin: 0 0 0.35rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.78rem;
+  color: var(--df-accent);
+  font-weight: 700;
+}
+
+h1,
+h2 {
+  margin: 0 0 0.5rem;
+}
+
+.lede,
+.status {
+  color: var(--df-muted);
+}
+
+.api-form label {
+  display: block;
+  font-weight: 650;
+  margin-bottom: 0.35rem;
+}
+
+.api-row,
+.preview-header,
+.toolbar,
+.group-filters {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.api-row input {
+  flex: 1;
+  min-width: 12rem;
+  border: 1px solid var(--df-line);
+  border-radius: 8px;
+  padding: 0.55rem 0.7rem;
+  font: inherit;
+}
+
+button {
+  border: 1px solid var(--df-accent);
+  background: var(--df-accent);
+  color: var(--df-accent-ink);
+  border-radius: 8px;
+  padding: 0.5rem 0.85rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+.group-filters button {
+  background: #fff;
+  color: var(--df-ink);
+  border-color: var(--df-line);
+}
+
+.group-filters button.is-active {
+  background: var(--df-accent);
+  color: var(--df-accent-ink);
+  border-color: var(--df-accent);
+}
+
+main section {
+  background: var(--df-surface);
+  border: 1px solid var(--df-line);
+  border-radius: var(--df-radius);
+  padding: 1.1rem 1.2rem 1.3rem;
+  margin: 0 0 1rem;
+  box-shadow: var(--df-shadow);
+}
+
+.toolbar {
+  justify-content: space-between;
+}
+
+.preview-panel pre {
+  margin: 0.75rem 0 0;
+  padding: 0.9rem;
+  background: #1c1917;
+  color: #f5f5f4;
+  border-radius: 8px;
+  overflow: auto;
+  min-height: 8rem;
+}
+
+@media (max-width: 800px) {
+  .page-header {
+    grid-template-columns: 1fr;
+  }
+}
