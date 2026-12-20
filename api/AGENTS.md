@@ -4,7 +4,7 @@ Instructions for an API developer agent working inside `api/`.
 
 ## Scope and architecture
 
-`api/` is the local backend development structure for UI prototypes in this repository. It serves JSON over HTTP, opens a SQLite database, and acts as a development WebAuthn Relying Party for `src/auth/passkey.js`. The starter schema covers users and auth only; add application tables and routes as the product schema is designed.
+`api/` is the local backend development structure for UI prototypes in this repository. It serves JSON over HTTP, opens a SQLite database, and acts as a development WebAuthn Relying Party for `src/auth/passkey.js`. The schema covers users, auth, and a `data_fields` catalog that stores each field's data type plus UI rendering metadata.
 
 The UI sandbox expects this process at `VITE_API_BASE_URL=http://localhost:3000` and origin `http://localhost:5173`.
 
@@ -19,13 +19,14 @@ api/
 │   ├── config.js          # Loads api/.env and environment variables
 │   ├── http.js            # Request parsing and error helpers
 │   ├── reset.js           # Recreate the local database and seed data
+│   ├── data-fields.js     # Data type, constraint, and UI metadata validation
 │   ├── webauthn.js        # Challenge, encoding, and clientData helpers
 │   ├── db/
 │   │   ├── index.js       # Open SQLite, migrate, seed
 │   │   ├── schema.sql     # Tables and indexes
-│   │   ├── seed.js        # Starter users
+│   │   ├── seed.js        # Starter users and data fields
 │   │   └── repositories.js
-│   └── handlers/          # Health, user CRUD, and WebAuthn routes
+│   └── handlers/          # Health, user CRUD, data field CRUD, and WebAuthn routes
 └── test/                  # node:test coverage for DB and HTTP
 ```
 
@@ -51,8 +52,10 @@ node api/src/reset.js
 - Engine: SQLite via `node:sqlite` (`DatabaseSync`). Node 22+ is required.
 - Schema lives in `api/src/db/schema.sql`. Apply it through `migrate()` in `api/src/db/index.js`. When the schema changes, add a new migration id and keep existing local files upgradeable.
 - Seed data lives in `api/src/db/seed.js`. Empty databases are seeded on startup. Use `node api/src/reset.js` to wipe and restore the starter rows.
-- Starter tables: `users` plus auth tables `webauthn_credentials`, `webauthn_challenges`, and `sessions`. Do not invent a full application schema in this starter. Add domain tables when the product model is designed.
-- If a local SQLite file was created from an earlier schema, run `node api/src/reset.js` so the runtime database matches `schema.sql`.
+- Tables: `users`, auth tables `webauthn_credentials`, `webauthn_challenges`, and `sessions`, plus `data_fields` for UI prototype field catalogs.
+- `data_fields` stores `field_key`, `label`, optional `description`, `data_type`, grouping/order (`group_name`, `sort_order`), `required`, JSON `constraints_json` (min/max, pattern, enum options, and similar), optional JSON `default_value_json`, and JSON `ui_json` rendering hints such as widget, placeholder, help text, width, and option labels.
+- Supported `data_type` values: `string`, `number`, `integer`, `boolean`, `date`, `datetime`, `email`, `url`, `enum`, `json`, and `array`.
+- If a local SQLite file was created from an earlier schema, startup applies `002_data_fields` and creates `data_fields`. Run `node api/src/reset.js` to wipe and restore the starter rows.
 - Runtime files such as `api/data/*.sqlite`, `api/data/*.db`, and WAL/SHM companions stay untracked. Commit schema, seed, and repositories only.
 - Map rows to camelCase JSON in repositories (`displayName`, `ownerId`, `createdAt`). Keep SQL column names snake_case.
 - Enable `PRAGMA foreign_keys = ON` on every connection.
@@ -66,6 +69,8 @@ Use RESTful routes and JSON bodies.
 | `GET` | `/health` | Liveness plus database check |
 | `GET/POST` | `/users` | List or create users |
 | `GET/PATCH/DELETE` | `/users/:id` | Read, update, or delete a user |
+| `GET/POST` | `/data-fields` | List or create data field definitions |
+| `GET/PATCH/DELETE` | `/data-fields/:id` | Read, update, or delete a data field |
 | `POST` | `/webauthn/register/options` | Issue registration options and a challenge |
 | `POST` | `/webauthn/register/verify` | Verify a registration response and store the credential |
 | `POST` | `/webauthn/login/options` | Issue authentication options and a challenge |
@@ -81,6 +86,8 @@ Response shapes:
 Status codes: `200` read/update, `201` create, `204` delete, `400` validation or WebAuthn client errors, `401` unauthenticated, `404` missing route or record, `409` conflict, `413` oversized body, `500` unexpected failure, `501` production WebAuthn verification requested but not implemented.
 
 Validate input in handlers before writing. Reject invalid emails and missing records. Add the same pattern when new resources are introduced.
+
+`GET /data-fields` accepts optional query filters `group`, `dataType`, `key`, and `q` (search over key, label, and description). Results are ordered by group, `sortOrder`, then key. Create and update payloads use camelCase JSON (`dataType`, `sortOrder`, `defaultValue`, `ui`) and must pass the validators in `api/src/data-fields.js`. Duplicate field keys return `409`.
 
 CORS: allow `ALLOWED_ORIGIN` (default `http://localhost:5173`), allow credentials, and answer `OPTIONS` preflight. Keep `Access-Control-Allow-Origin` aligned with `RP_ORIGIN` and the UI `VITE_RP_ORIGIN`.
 
